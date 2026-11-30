@@ -23,7 +23,7 @@ class PeerEvaluationConfig:
             # 路徑配置
             "paths": {
                 # 輸入路徑
-                "input_csv": "docs/Midterm Survey Student Analysis Report.csv",
+                "input_csv": "docs/Midterm Quiz Student Analysis Report.csv",
                 
                 # 輸出目錄
                 "output_base": "workflow_results",
@@ -73,7 +73,7 @@ class PeerEvaluationConfig:
             
             # 同儕評分分派配置
             "peer_assignment": {
-                "assignments_per_student": 4,           # 每位學生評分 4 位同學
+                "assignments_per_student": 3,           # 每位學生評分 3 位同學
                 "random_seed": 42,                       # 隨機種子（可重現）
                 "allow_self_evaluation": False,          # 不允許自我評分
                 "balance_mode": "perfect"                # 完美平衡模式
@@ -82,9 +82,9 @@ class PeerEvaluationConfig:
             # Vancouver 演算法配置
             "vancouver_algorithm": {
                 "R_max": 1.0,                           # 最大聲譽值
-                "v_G": 8.0,                             # 聲譽閾值
-                "alpha": 0.1,                           # 學習率
-                "N": 4,                                 # 每個答案的評分者數量
+                "v_G": 8.0,                            # 聲譽閾值
+                "alpha": 0.1,                           # 學習率（激勵權重，增加以減少保護機制使用）
+                "N": 3,                                 # 每個答案的評分者數量
                 "n_iterations": 25,                     # 迭代次數
                 "basic_precision": 0.0001               # 收斂精度
             },

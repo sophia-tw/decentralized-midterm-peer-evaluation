@@ -77,8 +77,16 @@ class DataProcessor:
             print("請先載入數據")
             return {}
         
-        # 從列名中提取問題
-        question_columns = [col for col in self.raw_data.columns if col.startswith('335')]
+        # 從列名中提取問題（自動識別以 6 位數字開頭的題目欄位）
+        # 排除分數欄位（如 "20", "20.1" 等）
+        question_columns = []
+        for col in self.raw_data.columns:
+            # 檢查是否以數字開頭，並且數字ID是6位數（如 335xxx, 367xxx）
+            if col and col[0].isdigit():
+                question_id = col.split(':')[0].strip()
+                # 確保是 6 位數的題目 ID，排除分數欄位
+                if question_id.isdigit() and len(question_id) == 6:
+                    question_columns.append(col)
         
         if self.config["system"]["verbose"]:
             print(f"\n找到 {len(question_columns)} 道題目：")

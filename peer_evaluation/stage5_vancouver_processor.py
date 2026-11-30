@@ -195,10 +195,11 @@ class EnhancedGraph:
                 theta = getattr(user, 'incentive_weight', 0.0)
                 
                 # 計算原始加權成績
-                weighted_grade = (1 - self.alpha) * q_hat + self.alpha * theta * 100
+                weighted_grade = (1 - self.alpha) * q_hat + self.alpha * (theta * 100)
                 
                 # 保護機制：如果加權後分數降低，採用較高分數
                 final_grade = max(q_hat, weighted_grade)
+                print(f"用戶 {user.name}: q̂={q_hat:.2f}, θ={theta:.3f}, 加權成績={weighted_grade:.2f}, 最終成績={final_grade:.2f}")
                 
                 # 記錄是否使用了保護機制
                 protection_used = final_grade == q_hat and weighted_grade < q_hat
@@ -365,9 +366,9 @@ class VancouverProcessor:
         # 初始化圖，使用合適的參數
         self.graph = EnhancedGraph(
             R_max=1.0,      # 最大聲譽值
-            v_G=8.0,        # 誤差容忍上限  
-            alpha=0.1,      # 評審成分佔比
-            N=4             # 系統指定的最少評審數量
+            v_G= 8.0,        # 誤差容忍上限  
+            alpha= 0.1,      # 評審成分佔比
+            N=3            # 系統指定的最少評審數量
         )
         
         print(f"圖結構初始化完成")

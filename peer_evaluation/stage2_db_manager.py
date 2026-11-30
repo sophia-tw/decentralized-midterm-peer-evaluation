@@ -283,12 +283,17 @@ class DatabaseManager:
         if not token_info:
             return False, None, "Token 不存在"
         
-        # 檢查是否已使用
-        if token_info['is_used']:
-            return False, token_info, "Token 已被使用"
+        # 【新增】檢查全域提交開關
+        if not self.config.SUBMISSION_OPEN:
+            return False, token_info, "評分系統已關閉，不再接受提交"
         
-        # 檢查狀態
-        if token_info['status'] != 'pending':
+        # 【修改】如果允許重複提交，則跳過 is_used 檢查
+        if token_info['is_used'] and not self.config.ALLOW_RESUBMISSION:
+            return False, token_info, "Token 已被使用，不允許重複提交"
+        
+        # 檢查狀態（允許 pending, submitted, completed 狀態）
+        allowed_statuses = ['pending', 'submitted', 'completed']
+        if token_info['status'] not in allowed_statuses:
             return False, token_info, f"Token 狀態異常: {token_info['status']}"
         
         # 檢查是否過期
@@ -333,6 +338,95 @@ class DatabaseManager:
         except Exception as e:
             print(f"❌ Token 標記失敗: {e}")
             return False
+    
+    def update_token_submission(self, token: str, ip_address: str = None, user_agent: str = None) -> bool:
+        """
+        更新 Token 提交資訊（用於重複提交）
+        
+        Args:
+            token: Token 字串
+            ip_address: IP 位址
+            user_agent: User Agent
+            
+        Returns:
+            bool: 是否成功
+        """
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    UPDATE tokens 
+                    SET is_used = 1, 
+                        status = 'submitted',
+                        used_at = ?,
+                        ip_address = ?,
+                        user_agent = ?
+                    WHERE token = ?
+                """, (datetime.now().isoformat(), ip_address, user_agent, token))
+                
+                if cursor.rowcount > 0:
+                    print(f"✅ Token 更新提交時間: {token[:8]}...")
+                    return True
+                else:
+                    print(f"⚠️  Token 不存在: {token}")
+                    return False
+                    
+        except Exception as e:
+            print(f"❌ Token 更新失敗: {e}")
+            return False
+    
+    def delete_submissions_by_token(self, token: str) -> int:
+        """
+        刪除指定 Token 的所有提交（用於重新提交）
+        
+        Args:
+            token: Token 字串
+            
+        Returns:
+            int: 刪除的記錄數量
+        """
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    DELETE FROM submissions 
+                    WHERE token = ?
+                """, (token,))
+                
+                deleted_count = cursor.rowcount
+                if deleted_count > 0:
+                    print(f"✅ 刪除了 {deleted_count} 筆舊提交記錄")
+                return deleted_count
+                
+        except Exception as e:
+            print(f"❌ 刪除提交失敗: {e}")
+            return 0
+    
+    def get_submission_count_by_token(self, token: str) -> int:
+        """
+        取得指定 Token 的提交次數
+        
+        Args:
+            token: Token 字串
+            
+        Returns:
+            int: 提交次數
+        """
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT COUNT(*) as count 
+                    FROM submission_logs 
+                    WHERE token = ? AND action IN ('submit', 'resubmit')
+                """, (token,))
+                
+                result = cursor.fetchone()
+                return result['count'] if result else 0
+                
+        except Exception as e:
+            print(f"❌ 查詢提交次數失敗: {e}")
+            return 0
     
     def get_tokens_by_evaluator(self, evaluator_id: str) -> List[Dict]:
         """

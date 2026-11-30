@@ -114,15 +114,13 @@ class EmailSender:
 
 ⏰ 截止時間：{deadline}
 
-📌 評分須知：
+評分須知：
 • 每個連結對應一份作業的評分
 • 請為每題填寫評分與評語
-• 評語請具體且建設性
-• 提交後無法修改，請確認後再送出
 • 此連結僅供您個人使用，請勿分享
 • 本次評分採匿名制，系統不會揭露被評分者身份
 
-⚠️  重要提醒：
+重要提醒：
 • 請認真評分，您的評分將影響他人成績
 • 請保持客觀公正，不要猜測被評分者身份
 • 如遇技術問題，請聯繫助教
@@ -131,7 +129,7 @@ class EmailSender:
 
 此為系統自動發送郵件，請勿直接回覆。
 
-區塊鏈導論課程助教團隊
+區塊鏈導論課程助教
 國立台灣大學資訊工程學系
         """
         
@@ -153,7 +151,7 @@ class EmailSender:
                     <!-- Header -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center;">
-                            <h1 style="margin: 0; font-size: 24px;">🎓 區塊鏈導論</h1>
+                            <h1 style="margin: 0; font-size: 24px;">區塊鏈導論</h1>
                             <p style="margin: 10px 0 0 0; font-size: 16px;">期中考互評通知</p>
                         </td>
                     </tr>
@@ -188,12 +186,10 @@ class EmailSender:
                             
                             <!-- Instructions -->
                             <div style="margin: 20px 0;">
-                                <h3 style="color: #333; font-size: 16px; margin-bottom: 10px;">📌 評分須知：</h3>
+                                <h3 style="color: #333; font-size: 16px; margin-bottom: 10px;">評分須知：</h3>
                                 <ul style="color: #666; font-size: 14px; line-height: 1.8; padding-left: 20px;">
                                     <li>每個連結對應一份作業的評分</li>
                                     <li>請為每題填寫評分與評語</li>
-                                    <li>評語請具體且建設性</li>
-                                    <li>提交後無法修改，請確認後再送出</li>
                                     <li>此連結僅供您個人使用，請勿分享</li>
                                     <li><strong>本次評分採匿名制，系統不會揭露被評分者身份</strong></li>
                                 </ul>
@@ -201,7 +197,7 @@ class EmailSender:
                             
                             <!-- Warning -->
                             <div style="background-color: #f8d7da; border: 1px solid #f5c6cb; padding: 15px; margin: 20px 0; border-radius: 5px;">
-                                <h3 style="color: #721c24; font-size: 16px; margin: 0 0 10px 0;">⚠️ 重要提醒：</h3>
+                                <h3 style="color: #721c24; font-size: 16px; margin: 0 0 10px 0;">重要提醒：</h3>
                                 <ul style="color: #721c24; font-size: 14px; line-height: 1.8; padding-left: 20px; margin: 0;">
                                     <li>請認真評分，您的評分將影響他人成績</li>
                                     <li>請保持客觀公正，不要猜測被評分者身份</li>
@@ -216,7 +212,7 @@ class EmailSender:
                         <td style="background-color: #f9f9f9; padding: 20px; text-align: center; border-top: 1px solid #eee;">
                             <p style="margin: 0; font-size: 12px; color: #999; line-height: 1.6;">
                                 此為系統自動發送郵件，請勿直接回覆。<br>
-                                <strong style="color: #666;">區塊鏈導論課程助教團隊</strong><br>
+                                <strong style="color: #666;">區塊鏈導論課程助教</strong><br>
                                 國立台灣大學資訊工程學系
                             </p>
                         </td>

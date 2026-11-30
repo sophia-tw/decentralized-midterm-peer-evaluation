@@ -149,11 +149,11 @@ HOME_HTML = """
 </head>
 <body>
     <div class="container">
-        <h1>🎓 區塊鏈導論</h1>
+        <h1>區塊鏈導論</h1>
         <h2>期中考互評系統</h2>
         
         <div class="status">
-            <h2>✅ 系統運行中</h2>
+            <h2>系統運行中</h2>
             <span class="badge">v1.0</span>
         </div>
         
@@ -325,14 +325,34 @@ def evaluation_form():
         # 驗證 Token
         is_valid, token_info, error_msg = db_manager.validate_token(token)
         
-        # 檢查是否已提交（即使 is_valid=False，如果是因為已使用，也要顯示已提交頁面）
-        if token_info and token_info.get('is_used'):
-            return render_template('already_submitted.html',
-                submitted_at=token_info['used_at'],
-                server_url=WebConfig.SERVER_URL
-            )
+        # 【修改】檢查是否為重複提交
+        resubmission_warning = False
+        last_submission_time = None
+        submission_count = 0
         
-        # 其他錯誤（不存在、過期等）
+        if token_info and token_info.get('is_used'):
+            # Token 已使用過
+            if WebConfig.ALLOW_RESUBMISSION and is_valid:
+                # 允許重複提交，顯示警告訊息
+                resubmission_warning = True
+                last_submission_time = token_info.get('used_at', '')
+                submission_count = db_manager.get_submission_count_by_token(token)
+                
+                # 檢查是否超過最大提交次數
+                if WebConfig.MAX_SUBMISSION_COUNT > 0 and submission_count >= WebConfig.MAX_SUBMISSION_COUNT:
+                    return render_template('error.html',
+                        error_title='已達提交次數上限',
+                        error_message=f'您已提交 {submission_count} 次，已達到最大提交次數限制 ({WebConfig.MAX_SUBMISSION_COUNT} 次)',
+                        server_url=WebConfig.SERVER_URL
+                    ), 403
+            else:
+                # 不允許重複提交，顯示已提交頁面
+                return render_template('already_submitted.html',
+                    submitted_at=token_info['used_at'],
+                    server_url=WebConfig.SERVER_URL
+                )
+        
+        # 其他錯誤（不存在、過期、系統關閉等）
         if not is_valid:
             return render_template('error.html',
                 error_title='Token 無效',
@@ -346,6 +366,17 @@ def evaluation_form():
         
         # 載入被評分者的答案
         target_answers = load_student_answers(token_info['target_id'])
+        
+        # 【新增】載入上次的評分記錄（如果有重複提交）
+        previous_submissions = {}
+        if resubmission_warning:
+            submissions = db_manager.get_submissions_by_token(token)
+            # 將提交記錄轉換為字典格式，方便查找
+            for sub in submissions:
+                previous_submissions[sub['question_id']] = {
+                    'score': sub['score'],
+                    'comment': sub['comment'] or ''
+                }
         
         # 準備表單資料（包含題目、答案和配分）
         questions_with_answers = []
@@ -367,6 +398,15 @@ def evaluation_form():
                 question['student_answer'] = answer_text
                 question['answer_word_count'] = answer.get('word_count', 0)
                 question['answer_is_empty'] = answer.get('is_empty', True)
+                
+                # 【新增】加入上次的評分記錄（如果有）
+                if qid in previous_submissions:
+                    question['previous_score'] = previous_submissions[qid]['score']
+                    question['previous_comment'] = previous_submissions[qid]['comment']
+                else:
+                    question['previous_score'] = None
+                    question['previous_comment'] = None
+                
                 questions_with_answers.append(question)
         
         # 準備表單資料
@@ -375,14 +415,18 @@ def evaluation_form():
             'evaluator_name': token_info['evaluator_name'],
             'target_id': token_info['target_id'],  # 僅後端使用，不顯示給學生
             'questions': questions_with_answers,
-            'deadline': WebConfig.EVALUATION_DEADLINE
+            'deadline': WebConfig.EVALUATION_DEADLINE,
+            'resubmission_warning': resubmission_warning,
+            'last_submission_time': last_submission_time,
+            'submission_count': submission_count,
+            'server_url': WebConfig.SERVER_URL
         }
         
         # 記錄查看日誌
         db_manager.log_action(
             token=token,
-            action='view',
-            details='查看評分表單',
+            action='view' if not resubmission_warning else 'review',
+            details='查看評分表單' if not resubmission_warning else f'重新查看評分表單 (第 {submission_count + 1} 次)',
             ip_address=request.remote_addr,
             user_agent=request.headers.get('User-Agent')
         )
@@ -423,9 +467,20 @@ def submit_evaluation():
         if not is_valid:
             return jsonify({'error': error_msg}), 403
         
-        # 檢查是否已提交
-        if token_info['is_used']:
-            return jsonify({'error': '此 Token 已被使用'}), 400
+        # 【新增】檢查是否為重複提交
+        is_resubmission = token_info['is_used']
+        
+        if is_resubmission:
+            # 檢查提交次數限制
+            submission_count = db_manager.get_submission_count_by_token(token)
+            if WebConfig.MAX_SUBMISSION_COUNT > 0 and submission_count >= WebConfig.MAX_SUBMISSION_COUNT:
+                return jsonify({
+                    'error': f'已達提交次數上限 ({WebConfig.MAX_SUBMISSION_COUNT} 次)'
+                }), 403
+            
+            # 刪除舊的提交記錄
+            deleted_count = db_manager.delete_submissions_by_token(token)
+            print(f"🔄 重複提交，已刪除 {deleted_count} 筆舊評分")
         
         # 儲存評分
         evaluator_id = token_info['evaluator_id']
@@ -445,26 +500,39 @@ def submit_evaluation():
             })
             submission_ids.append(submission_id)
         
-        # 標記 Token 為已使用
-        db_manager.mark_token_used(
+        # 【修改】更新 Token 提交時間
+        db_manager.update_token_submission(
             token=token,
             ip_address=request.remote_addr,
             user_agent=request.headers.get('User-Agent')
         )
         
-        # 記錄提交日誌
+        # 記錄提交日誌（必須先記錄，才能正確計算 submission_count）
+        action_type = 'resubmit' if is_resubmission else 'submit'
+        details = f'{"重新" if is_resubmission else ""}提交 {len(submissions)} 個評分'
+        
         db_manager.log_action(
             token=token,
-            action='submit',
-            details=f'提交 {len(submissions)} 個評分',
+            action=action_type,
+            details=details,
             ip_address=request.remote_addr,
             user_agent=request.headers.get('User-Agent')
         )
+        
+        # 取得提交次數（在記錄日誌之後，才能正確計數）
+        submission_count = db_manager.get_submission_count_by_token(token)
+        
+        # 成功訊息
+        success_message = '評分提交成功'
+        if is_resubmission:
+            success_message += f'，已覆蓋舊資料（這是第 {submission_count} 次提交）'
         
         return jsonify({
             'success': True,
-            'message': '評分提交成功',
-            'submission_ids': submission_ids
+            'message': success_message,
+            'submission_ids': submission_ids,
+            'is_resubmission': is_resubmission,
+            'submission_count': submission_count
         })
         
     except Exception as e:

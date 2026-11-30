@@ -63,9 +63,33 @@ class ResultCollectorWeb:
         print("=" * 80)
         
         # 獲取所有提交記錄
-        submissions = self.db.get_all_submissions()
+        all_submissions = self.db.get_all_submissions()
         
-        print(f"📝 總提交記錄數: {len(submissions)}")
+        print(f"📝 總提交記錄數: {len(all_submissions)}")
+        
+        # 【新增】去重處理：每個 (token, question_id) 組合只保留最新的提交
+        print("🔄 處理重複提交記錄...")
+        unique_submissions = {}
+        duplicate_count = 0
+        
+        for sub in all_submissions:
+            key = (sub['token'], sub['question_id'])
+            if key not in unique_submissions:
+                unique_submissions[key] = sub
+            else:
+                # 比較時間，保留較新的
+                existing_time = unique_submissions[key]['submitted_at']
+                new_time = sub['submitted_at']
+                if new_time > existing_time:
+                    unique_submissions[key] = sub
+                    duplicate_count += 1
+        
+        # 轉換回列表
+        submissions = list(unique_submissions.values())
+        
+        if duplicate_count > 0:
+            print(f"✅ 已過濾 {duplicate_count} 筆重複提交記錄")
+            print(f"📝 保留有效記錄數: {len(submissions)}")
         
         # 按被評分者組織數據
         results_by_target = defaultdict(lambda: {

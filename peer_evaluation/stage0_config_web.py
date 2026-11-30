@@ -29,6 +29,11 @@ class WebConfig:
     TOKEN_EXPIRY_DAYS = int(os.getenv('TOKEN_EXPIRY_DAYS', 14))
     TOKEN_LENGTH = 36  # UUID4 標準長度
     
+    # === 提交控制配置 ===
+    ALLOW_RESUBMISSION = os.getenv('ALLOW_RESUBMISSION', 'True').lower() == 'true'
+    SUBMISSION_OPEN = os.getenv('SUBMISSION_OPEN', 'True').lower() == 'true'
+    MAX_SUBMISSION_COUNT = int(os.getenv('MAX_SUBMISSION_COUNT', 0))  # 0 = 無限制
+    
     # === 資料庫配置 ===
     DATABASE_PATH = os.getenv(
         'DATABASE_PATH', 

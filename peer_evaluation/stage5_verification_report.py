@@ -32,6 +32,14 @@ def verify_score_calculation():
     with open(evaluation_results_path, 'r', encoding='utf-8') as f:
         original_data = json.load(f)
     
+    # 載入學生資料（包含姓名）
+    midterm_data_path = config.get_path('stage1_output', 'processed_data')
+    with open(midterm_data_path, 'r', encoding='utf-8') as f:
+        midterm_data = json.load(f)
+    
+    # 建立學生ID到姓名的映射
+    student_names = {str(sid): info['name'] for sid, info in midterm_data['students'].items()}
+    
     # 載入Vancouver算法結果（動態尋找最新結果文件）
     vancouver_results_dir = config.ensure_output_dir('stage6_vancouver')
     vancouver_files = [f for f in os.listdir(vancouver_results_dir) if f.startswith("vancouver_results_") and f.endswith(".json")]
@@ -109,14 +117,17 @@ def verify_score_calculation():
     
     # 創建詳細比較報告
     print("\n📋 詳細學生成績比較:")
-    print("=" * 120)
-    print(f"{'學生ID':<6} {'原始Q1~Q5均分':<15} {'加總分數均值':<15} {'Vancouver共識':<15} {'最終成績':<12} {'聲譽分數':<10} {'保護機制':<8}")
-    print("-" * 120)
+    print("=" * 140)
+    print(f"{'學生ID':<6} {'姓名':<25} {'原始Q1~Q5均分':<15} {'加總分數均值':<15} {'Vancouver共識':<15} {'最終成績':<12} {'聲譽分數':<10} {'保護機制':<8}")
+    print("-" * 140)
     
     comparison_data = []
     
     # 使用已經收集好的question_scores_by_student
     for student_id in sorted(total_scores_by_evaluatee.keys()):
+        # 獲取學生姓名
+        student_name = student_names.get(student_id, '未知')
+        
         # 計算原始單題平均分
         all_question_scores = []
         for q_num in range(1, 6):
@@ -129,18 +140,24 @@ def verify_score_calculation():
         # 加總分數的平均
         total_scores_avg = np.mean(total_scores_by_evaluatee[student_id])
         
-        # Vancouver結果
+        # Vancouver結果 - 跳過不在結果中的學生（例如退選學生）
+        if student_id not in vancouver_results['final_grades']:
+            print(f"{student_id:<6} {student_name:<25} {original_avg:<15.2f} {total_scores_avg:<15.2f} {'N/A':<15} "
+                  f"{'N/A':<12} {'N/A':<10} {'退選':<8}")
+            continue
+        
         vancouver_grade = vancouver_results['final_grades'][student_id]
         consensus_score = vancouver_grade['consensus_score']
         final_grade = vancouver_grade['final_grade']
         reputation = vancouver_grade['reputation']
         protection_used = "是" if vancouver_grade['protection_used'] else "否"
         
-        print(f"{student_id:<6} {original_avg:<15.2f} {total_scores_avg:<15.2f} {consensus_score:<15.2f} "
+        print(f"{student_id:<6} {student_name:<25} {original_avg:<15.2f} {total_scores_avg:<15.2f} {consensus_score:<15.2f} "
               f"{final_grade:<12.2f} {reputation:<10.3f} {protection_used:<8}")
         
         comparison_data.append({
             'student_id': student_id,
+            'student_name': student_name,
             'original_avg_per_question': original_avg,
             'total_score_avg': total_scores_avg,
             'expected_total': original_avg * 5,  # 預期的總分（單題均分 × 5）
@@ -190,6 +207,20 @@ def verify_score_calculation():
     verification_report_path = config.get_path('stage7_reports', 'verification_report')
     config.ensure_output_dir('stage7_reports')  # 確保目錄存在
     df = pd.DataFrame(comparison_data)
+    
+    # 調整欄位名稱為中文
+    df = df.rename(columns={
+        'student_id': '學生ID',
+        'student_name': '姓名',
+        'original_avg_per_question': '原始單題平均',
+        'total_score_avg': '加總分數平均',
+        'expected_total': '預期總分',
+        'vancouver_consensus': 'Vancouver共識分數',
+        'vancouver_final': 'Vancouver最終成績',
+        'reputation': '聲譽分數',
+        'protection_used': '使用保護機制'
+    })
+    
     df.to_excel(verification_report_path, index=False)
     print(f"\n💾 詳細比較報告已保存到: {verification_report_path}")
 
